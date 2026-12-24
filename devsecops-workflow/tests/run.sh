@@ -109,6 +109,13 @@ for wide in 'tests/' 'tests/*.py'; do
   check "tester entry $wide must be an exact path" 2 "$(scope)"
 done
 
+repo question
+echo n > file1.txt
+plan '1. Add files: file?.txt -> verify: ls'
+check "a question mark alone is a glob" 0 "$(scope)"
+echo n > file12.txt
+check "a question mark is exactly one character" 1 "$(scope)"
+
 repo amend
 plan '1. Edit files: a.txt -> verify: ls' '## Amendments' '- files: old.txt — user asked 2026-12-24'
 echo x >> old.txt
