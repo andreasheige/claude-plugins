@@ -1,6 +1,6 @@
 ---
 name: verify-before-done
-description: Use this skill before saying a task/ticket/fix is done, working, complete, or ready — or before suggesting the user test it themselves. Encodes the mandatory 5-class validation sweep; Level 4 (actually executing the code and inspecting real output) is never skippable, no exceptions for "simple" or "obviously correct" changes.
+description: Use whenever deciding whether a fix is verified, a ticket can close, a change is ready for PR, or reported test results are sufficient evidence, and before claiming your own work is done or suggesting the user test it. Requires independent tests, mutation checks and observed end-to-end execution; never skippable for 'simple' changes.
 ---
 
 # Verify Before Done
