@@ -11,6 +11,7 @@
 #   check-doc-structure.sh plan <file>
 #
 # Exit 0 = pass. Exit 1 = fail, with the specific reason on stdout.
+# Exit 2 = cannot check (usage error, or "plan" with no readable file).
 # "ticket-conflicts" only ever warns (exit 0) — overlap across tickets isn't
 # necessarily a real conflict, that judgment call stays with the reviewer.
 
@@ -87,6 +88,10 @@ check_ticket_conflicts() {
 check_plan() {
   local file="$1"
   local bad
+  if [ ! -f "$file" ] || [ ! -r "$file" ]; then
+    echo "CANNOT CHECK: missing or unreadable plan: $file"
+    exit 2
+  fi
   bad=$(grep -nE '^[ \t]*[0-9]+\.' "$file" | grep -viE 'verify:' || true)
   if [ -n "$bad" ]; then
     echo "STEP MISSING verify: clause —"
