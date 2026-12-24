@@ -30,5 +30,11 @@ checks ran — not just the ones that are convenient:
    and always security (secrets, injection, authz, dependency risk) for
    anything touching input handling, auth, or external data.
 
+**Zero tests run is a failure.** Read the test count in the output: "0 tests",
+"collected 0 items", "no tests found" or no count at all verifies nothing, even
+with exit code 0. A pipe such as `| tail` returns the last command's exit
+status and can cut the warning off: don't pipe test runs, or use
+`set -o pipefail` and check the count.
+
 If you're about to write "this should work", "this looks correct", or
 similar — stop and go run it instead.
