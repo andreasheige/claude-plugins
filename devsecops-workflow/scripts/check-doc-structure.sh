@@ -85,20 +85,27 @@ check_ticket_conflicts() {
   rm -f "$tmp"
 }
 
+cannot_check() {
+  echo "CANNOT CHECK: missing or unreadable plan: $1"
+  exit 2
+}
+
 check_plan() {
   local file="$1"
-  local bad
-  if [ ! -f "$file" ] || [ ! -r "$file" ]; then
-    echo "CANNOT CHECK: missing or unreadable plan: $file"
-    exit 2
-  fi
-  bad=$(grep -nE '^[ \t]*[0-9]+\.' "$file" | grep -viE 'verify:' || true)
+  local bad steps
+  [ -f "$file" ] && [ -r "$file" ] || cannot_check "$file"
+  # grep exits 1 for "no match"; anything above that means it could not check
+  steps=$(grep -nE '^[ \t]*[0-9]+\.' "$file")
+  [ $? -le 1 ] || cannot_check "$file"
+  bad=$(printf '%s\n' "$steps" | grep -viE 'verify:')
+  [ $? -le 1 ] || cannot_check "$file"
   if [ -n "$bad" ]; then
     echo "STEP MISSING verify: clause —"
     echo "$bad"
     fail=1
   fi
-  bad=$(grep -nE '^[ \t]*[0-9]+\.' "$file" | grep -viE '(^|[^a-z])files:' || true)
+  bad=$(printf '%s\n' "$steps" | grep -viE '(^|[^a-z])files:')
+  [ $? -le 1 ] || cannot_check "$file"
   if [ -n "$bad" ]; then
     echo "STEP MISSING files: clause (use 'files: none' if it changes nothing) —"
     echo "$bad"
