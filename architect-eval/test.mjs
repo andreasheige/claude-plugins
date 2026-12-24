@@ -19,6 +19,8 @@ test('placebo keeps name, description and length but none of the guidance', () =
   writeFileSync(join(src, 'SKILL.md'), skill);
   writeFileSync(join(src, 'lenses.md'), 'ZEBRA lens\n');
   writeFileSync(join(src, 'scripts', 'mw.py'), 'print()\n');
+  mkdirSync(join(src, 'references'));
+  writeFileSync(join(src, 'references', 'deep.md'), 'ZEBRA deep\n');
 
   execFileSync('node', [build, src, out]);
 
@@ -29,6 +31,8 @@ test('placebo keeps name, description and length but none of the guidance', () =
   assert.equal(fake.length, skill.length);
   assert.ok(!fake.includes('ZEBRA'));
   assert.equal(read('placebo', 'lenses.md').length, 'ZEBRA lens\n'.length);
+  assert.equal(read('placebo', 'references/deep.md').length, 'ZEBRA deep\n'.length);
+  assert.ok(!read('placebo', 'references/deep.md').includes('ZEBRA'));
   for (const arm of ['skill', 'placebo']) {
     assert.ok(existsSync(join(out, arm, 'evals', 'decide', 'prompt.md')));
   }

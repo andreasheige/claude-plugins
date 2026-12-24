@@ -8,7 +8,8 @@
 #
 # Declared files come from `files:` clauses on numbered steps and on lines under
 # an "Amendments" heading: comma-separated paths from the repo root. A trailing
-# "/" means the whole folder, "*" is a glob, "none" declares nothing.
+# "/" means the whole folder, "*" is a glob within one folder ("**" spans
+# folders), "none" declares nothing.
 #
 # Changed = committed since base + staged + unstaged + untracked (not ignored).
 # Exit 0 = nothing undeclared. 1 = undeclared changes. 2 = cannot check.
@@ -50,9 +51,8 @@ declared="$(awk '
 [ -n "$declared" ] || die "the plan declares no files: $plan"
 
 while IFS= read -r entry; do
-  case "$entry" in
-    '*'|'**'|'**/*'|'/'|'.'|'./') die "entry '$entry' would declare everything" ;;
-  esac
+  # no literal character left: only wildcards, dots and slashes
+  [[ "$entry" =~ ^[*?./]+$ ]] && die "entry '$entry' would declare everything"
 done <<< "$declared"
 
 is_declared() {
@@ -63,7 +63,11 @@ is_declared() {
       */) [ "${path#"$entry"}" != "$path" ] && return 0 ;;
       *'*'*)
         # shellcheck disable=SC2254 # the entry is meant to be a glob
-        case "$path" in $entry) return 0 ;; esac ;;
+        case "$path" in $entry)
+          # the shell's "*" also crosses "/", so without "**" the depth must match
+          local ps="${path//[!\/]/}" es="${entry//[!\/]/}"
+          [[ "$entry" == *'**'* || "$ps" == "$es" ]] && return 0 ;;
+        esac ;;
     esac
   done <<< "$declared"
   return 1
@@ -71,7 +75,10 @@ is_declared() {
 
 list="$(mktemp)"
 trap 'rm -f "$list"' EXIT
+# three views: a change in a commit or the index counts even if the working copy undoes it
 git diff --name-only --no-renames -z --merge-base "$base" -- > "$list" || die "git diff failed"
+git diff --name-only --no-renames -z --cached --merge-base "$base" -- >> "$list" || die "git diff failed"
+git diff --name-only --no-renames -z "$base...HEAD" -- >> "$list" || die "git diff failed"
 git ls-files --others --exclude-standard -z >> "$list" || die "git ls-files failed"
 
 undeclared=""
