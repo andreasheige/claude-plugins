@@ -25,6 +25,7 @@ scope() { bash "$S/check-plan-scope.sh" "$T/plan.md" "$@" >"$T/out" 2>&1; echo $
 listed() { grep -qx "  $1" "$T/out" && echo yes || echo no; }
 
 repo declared
+# shellcheck disable=SC2016 # the backticks are literal fixture text
 plan '1. Edit a files: a.txt, `src/new.txt` -> verify: cat a.txt'
 echo b >> a.txt; mkdir src; echo n > src/new.txt
 check "declared edit and new file pass" 0 "$(scope)"
@@ -148,6 +149,59 @@ plan 'Unrelated files: old.txt' '1. Edit files: a.txt -> verify: ls'
 echo x >> old.txt
 check "prose outside steps declares nothing" 1 "$(scope)"
 
+repo fenced
+plan '1. Edit files: a.txt -> verify: ls' '```' '2. files: old.txt' '```' '## Amendments' '~~~' '- files: old.txt' '~~~'
+echo x >> old.txt
+check "a files: clause inside a code fence declares nothing" 1 "$(scope)"
+
+repo proposed
+plan '1. Edit files: a.txt -> verify: ls' '## Proposed amendments (not approved)' '- files: old.txt'
+echo x >> old.txt
+check "proposed amendments declare nothing" 1 "$(scope)"
+
+repo indented
+plan '1. Edit files: a.txt -> verify: ls' '   ## Amendments' '- files: old.txt'
+echo x >> old.txt
+check "an indented heading is a heading" 0 "$(scope)"
+plan '1. Edit files: a.txt, old.txt -> verify: ls' '## Tester files' '   ## Notes' '- files: new.txt'
+echo n > new.txt
+check "an indented heading ends the tester section" 1 "$(scope)"
+
+repo nested-fence
+plan '1. Edit files: a.txt -> verify: ls' '## Tester files' '````' '```' '# run' '````' '2. files: old.txt'
+echo x >> old.txt
+check "a shorter inner fence does not close the outer one" 1 "$(scope)"
+
+repo amend-sub
+plan '1. Edit files: a.txt -> verify: ls' '## Amendments' '### 2026-12-24' '- files: old.txt'
+echo x >> old.txt
+check "a sub-heading keeps amendment mode" 0 "$(scope)"
+plan '1. Edit files: a.txt -> verify: ls' '## Amendments' '## Notes' '- files: old.txt'
+check "a sibling heading ends amendment mode" 1 "$(scope)"
+
+repo nobase-list
+plan '1. Edit files: a.txt -> verify: ls' '## Tester files' '- files: old.txt'
+echo x >> old.txt; mkdir "$T/bin"; printf '#!/bin/sh\nexit 1\n' > "$T/bin/tr"; chmod +x "$T/bin/tr"
+check "an unbuildable base-path list cannot check" 2 "$(PATH="$T/bin:$PATH" scope)"
+
+repo none
+plan '1. Look files: none -> verify: ls'
+check "files: none with no changes passes" 0 "$(scope)"
+echo x >> old.txt
+check "files: none leaves a change undeclared" 1 "$(scope)"
+
+repo crlf
+printf '1. Edit files: old.txt\r\n' > "$T/plan.md"
+echo x >> old.txt
+check "a CRLF plan declares the file" 0 "$(scope)"
+
+repo zerodirs
+plan '1. Add files: docs/**/*.md -> verify: ls'
+mkdir docs; echo n > docs/x.md
+check "a double star also matches no folder" 0 "$(scope)"
+mkdir docsx; echo n > docsx/x.md
+check "but not a sibling folder" 1 "$(scope)"
+
 repo planinside
 printf '1. Edit files: a.txt -> verify: ls\n' > plan.md
 echo x >> a.txt
@@ -169,6 +223,11 @@ plan '1. Edit -> verify: ls'
 check "plan step without files: fails" 1 "$(doc)"
 plan '1. Edit files: a.txt'
 check "plan step without verify: fails" 1 "$(doc)"
+rm -f "$T/plan.md"
+check "a missing plan cannot check" 2 "$(doc)"
+plan '1. Edit files: a.txt -> verify: ls'; chmod 000 "$T/plan.md"
+check "an unreadable plan cannot check" 2 "$(doc)"
+chmod 600 "$T/plan.md"
 
 printf '%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

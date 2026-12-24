@@ -17,7 +17,8 @@ TASK: Execute a full validation sweep for $ARGUMENTS.
      only if you made it for this ticket. Anything else (it may be the user's
      own work): leave it and ask. To keep a change, record the user's yes under a `## Amendments` heading in
      the plan (`- files: path — why`). Never add an amendment on your own. Exit
-     2 (or no plan file) = report scope as not checked.
+     2 (or no plan file) = report scope as not checked; it blocks like any
+     failure.
    - **Level 1 (Compile & Lint):** run the project's linter/type-checker.
    - **Level 2 (Unit Integrity):** dispatch the `tester` subagent (via the
      Task tool, agent type `devsecops-workflow:tester`) to write an
@@ -27,6 +28,9 @@ TASK: Execute a full validation sweep for $ARGUMENTS.
      `tester` created under a `## Tester files` heading in the plan
      (`- files: exact/path`), so the scope check passes on a re-run. Only the
      Tester's own new files go there; name them in the report.
+   - **Scope check (again):** after the `tester` and any mutation testing have
+     run, run the same script once more and show its output: they write files
+     after the first check. The same rules apply, and exit 1 or 2 blocks.
    - **Level 3 (Integration):** run integration tests covering the ticket's
      touched interfaces.
    - **Level 4 (Agent Execution — MANDATORY, NEVER SKIPPABLE):** actually

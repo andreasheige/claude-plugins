@@ -7,11 +7,12 @@
 #         origin/master or master. The diff starts at its common ancestor with HEAD.
 #
 # Declared files come from `files:` clauses on numbered steps and on lines under
-# an "Amendments" heading: comma-separated paths from the repo root. A trailing
-# "/" means the whole folder, "*" is a glob within one folder ("**" spans
-# folders, "?" is one character, brackets are literal), "none"
-# declares nothing. Files the tester wrote go under a "Tester files" heading,
-# as exact paths only, and count only for files the base does not have.
+# a heading that starts with "Amendments" (sub-headings included): comma-separated
+# paths from the repo root. A trailing "/" means the whole folder, "*" is a glob
+# within one folder ("**" spans folders, "**/" also matches none, "?" is one
+# character, brackets are literal), "none" declares nothing. Files the tester
+# wrote go under a "Tester files" heading, as exact paths only, and count only
+# for files the base does not have. Code fences are ignored.
 #
 # Changed = committed since base + staged + unstaged + untracked (not ignored).
 # Exit 0 = nothing undeclared. 1 = undeclared changes. 2 = cannot check.
@@ -36,11 +37,26 @@ fi
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || die "unknown base: $base"
 
 declared="$(awk '
-  /^[ \t]*(```|~~~)/ { fence = !fence }
-  !fence && /^#+[ \t]/ {
-    amend = ($0 ~ /[Aa]mendments/)
-    match($0, /^#+/)
-    if (tolower($0) ~ /^#+[ \t]+tester files/) { tester = 1; depth = RLENGTH } else if (RLENGTH <= depth) tester = 0
+  { sub(/\r$/, "") }
+  # code fences: only the same character, at least as long and bare, closes one
+  {
+    t = $0; sub(/^[ \t]+/, "", t)
+    if (match(t, /^(```+|~~~+)/)) {
+      c = substr(t, 1, 1); len = RLENGTH; info = substr(t, len + 1)
+      if (fence == "") {
+        if (!(c == "`" && index(info, "`"))) { fence = c; flen = len; next }
+      } else if (c == fence && len >= flen && info ~ /^[ \t]*$/) { fence = ""; next }
+    }
+    if (fence != "") next
+  }
+  /^ ? ? ?#+[ \t]/ {
+    h = tolower($0); sub(/^ +/, "", h)
+    match(h, /^#+/); level = RLENGTH
+    # a section lasts until a heading at its own level or above
+    if (amend && level <= adepth) amend = 0
+    if (tester && level <= tdepth) tester = 0
+    if (!amend && h ~ /^#+[ \t]+amendments/) { amend = 1; adepth = level }
+    if (!tester && h ~ /^#+[ \t]+tester files/) { tester = 1; tdepth = level }
   }
   (amend || tester || /^[ \t]*[0-9]+\./) && match($0, /(^|[^A-Za-z])[Ff]iles:/) {
     s = substr($0, RSTART + RLENGTH)
@@ -52,11 +68,14 @@ declared="$(awk '
       gsub(/^[ \t]+|[ \t;.]+$/, "", p)
       sub(/^\.\//, "", p)
       if (tester && (p ~ /\*/ || p ~ /\/$/)) exit 3
-      if (p != "" && p != "none") print (tester ? "new:" : "") p
+      if (tolower(p) == "none") print "none"
+      else if (p != "") print (tester ? "new:" : "") p
     }
   }
 ' "$plan")" || die "cannot read the files: clauses (a tester entry must be an exact path): $plan"
 [ -n "$declared" ] || die "the plan declares no files: $plan"
+# "files: none" alone is a valid, empty scope
+declared="$(printf '%s\n' "$declared" | grep -vxF none)"
 
 while IFS= read -r entry; do
   # no literal character left: only wildcards, dots and slashes
@@ -72,7 +91,10 @@ to_regex() {
     c="${glob:i:1}"
     case "$c" in
       '*')
-        if [ "${glob:i+1:1}" = '*' ]; then re+='.*'; i=$((i + 1)); else re+='[^/]*'; fi ;;
+        if [ "${glob:i+1:1}" != '*' ]; then re+='[^/]*'
+        elif [ "${glob:i+2:1}" = / ] && { [ "$i" = 0 ] || [ "${glob:i-1:1}" = / ]; }; then
+          re+='(.*/)?'; i=$((i + 2))  # "**/" is any number of folders, including none
+        else re+='.*'; i=$((i + 1)); fi ;;
       '?') re+='[^/]' ;;
       '.' | '[' | '^' | '$' | '+' | '(' | ')' | '{' | '|' | \\) re+="\\$c" ;;
       *) re+="$c" ;;
@@ -94,14 +116,15 @@ is_declared() {
   return 1
 }
 
-list="$(mktemp)"
-existing="$(mktemp)"
+list="" existing=""
 trap 'rm -f "$list" "$existing"' EXIT
+list="$(mktemp)" || die "mktemp failed"
+existing="$(mktemp)" || die "mktemp failed"
 # paths the base already had: modified, deleted or retyped, never added
 { git diff --name-only --no-renames -z --diff-filter=a --merge-base "$base" -- &&
   git diff --name-only --no-renames -z --diff-filter=a --cached --merge-base "$base" -- &&
   git diff --name-only --no-renames -z --diff-filter=a "$base...HEAD" --; } > "$list" || die "git diff failed"
-tr '\0' '\n' < "$list" > "$existing"
+tr '\0' '\n' < "$list" > "$existing" || die "cannot list the base's files"
 # three views: a change in a commit or the index counts even if the working copy undoes it
 git diff --name-only --no-renames -z --merge-base "$base" -- > "$list" || die "git diff failed"
 git diff --name-only --no-renames -z --cached --merge-base "$base" -- >> "$list" || die "git diff failed"
