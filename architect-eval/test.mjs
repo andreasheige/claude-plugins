@@ -37,3 +37,20 @@ test('placebo keeps name, description and length but none of the guidance', () =
     assert.ok(existsSync(join(out, arm, 'evals', 'decide', 'prompt.md')));
   }
 });
+
+test('placebo keeps the frontmatter of a CRLF skill', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'arch-crlf-'));
+  const src = join(dir, 'src');
+  const out = join(dir, 'out');
+  mkdirSync(src);
+  const head = '---\r\nname: architect\r\ndescription: fixture\r\n---\r\n';
+  const skill = `${head}# Guidance\r\n${'ZEBRA rule. '.repeat(40)}\r\n`;
+  writeFileSync(join(src, 'SKILL.md'), skill);
+
+  execFileSync('node', [build, src, out]);
+
+  const fake = readFileSync(join(out, 'placebo', 'skills', 'architect', 'SKILL.md'), 'utf8');
+  assert.ok(fake.startsWith(head));
+  assert.equal(fake.length, skill.length);
+  assert.ok(!fake.includes('ZEBRA'));
+});

@@ -9,7 +9,9 @@
 # Declared files come from `files:` clauses on numbered steps and on lines under
 # an "Amendments" heading: comma-separated paths from the repo root. A trailing
 # "/" means the whole folder, "*" is a glob within one folder ("**" spans
-# folders), "none" declares nothing.
+# folders; "?" is one character in such a glob, brackets are literal), "none"
+# declares nothing. Files the tester wrote go under a "Tester files" heading,
+# as exact paths only.
 #
 # Changed = committed since base + staged + unstaged + untracked (not ignored).
 # Exit 0 = nothing undeclared. 1 = undeclared changes. 2 = cannot check.
@@ -34,8 +36,8 @@ fi
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || die "unknown base: $base"
 
 declared="$(awk '
-  /^#+[ \t]/ { amend = ($0 ~ /[Aa]mendments/) }
-  (amend || /^[ \t]*[0-9]+\./) && match($0, /(^|[^A-Za-z])[Ff]iles:/) {
+  /^#+[ \t]/ { amend = ($0 ~ /[Aa]mendments/); tester = ($0 ~ /[Tt]ester files/) }
+  (amend || tester || /^[ \t]*[0-9]+\./) && match($0, /(^|[^A-Za-z])[Ff]iles:/) {
     s = substr($0, RSTART + RLENGTH)
     sub(/(->|→|—| \(|[Vv]erify:).*/, "", s)
     n = split(s, parts, ",")
@@ -44,10 +46,11 @@ declared="$(awk '
       gsub(/`/, "", p)
       gsub(/^[ \t]+|[ \t;.]+$/, "", p)
       sub(/^\.\//, "", p)
+      if (tester && (p ~ /\*/ || p ~ /\/$/)) exit 3
       if (p != "" && p != "none") print p
     }
   }
-' "$plan")"
+' "$plan")" || die "cannot read the files: clauses (a tester entry must be an exact path): $plan"
 [ -n "$declared" ] || die "the plan declares no files: $plan"
 
 while IFS= read -r entry; do
@@ -55,19 +58,31 @@ while IFS= read -r entry; do
   [[ "$entry" =~ ^[*?./]+$ ]] && die "entry '$entry' would declare everything"
 done <<< "$declared"
 
+# to_regex <glob>: sets $re. Only "*", "**" and "?" are special, so a "*" cannot
+# cross "/" and a bracket in a path such as app/[id]/ stays literal.
+to_regex() {
+  local glob="$1" i c
+  re='^'
+  for ((i = 0; i < ${#glob}; i++)); do
+    c="${glob:i:1}"
+    case "$c" in
+      '*')
+        if [ "${glob:i+1:1}" = '*' ]; then re+='.*'; i=$((i + 1)); else re+='[^/]*'; fi ;;
+      '?') re+='[^/]' ;;
+      '.' | '[' | '^' | '$' | '+' | '(' | ')' | '{' | '|' | \\) re+="\\$c" ;;
+      *) re+="$c" ;;
+    esac
+  done
+  re+='$'
+}
+
 is_declared() {
-  local path="$1" entry
+  local path="$1" entry re
   while IFS= read -r entry; do
     [ "$path" = "$entry" ] && return 0
     case "$entry" in
       */) [ "${path#"$entry"}" != "$path" ] && return 0 ;;
-      *'*'*)
-        # shellcheck disable=SC2254 # the entry is meant to be a glob
-        case "$path" in $entry)
-          # the shell's "*" also crosses "/", so without "**" the depth must match
-          local ps="${path//[!\/]/}" es="${entry//[!\/]/}"
-          [[ "$entry" == *'**'* || "$ps" == "$es" ]] && return 0 ;;
-        esac ;;
+      *'*'*) to_regex "$entry"; [[ "$path" =~ $re ]] && return 0 ;;
     esac
   done <<< "$declared"
   return 1
