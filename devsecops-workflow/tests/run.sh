@@ -1,0 +1,95 @@
+#!/bin/bash
+# check-plan-scope.sh and check-doc-structure.sh against throwaway repos and plans.
+# Usage: bash devsecops-workflow/tests/run.sh
+set -uo pipefail
+S="$(cd "$(dirname "$0")/../scripts" && pwd)"
+T="$(cd "$(mktemp -d)" && pwd -P)"
+pass=0; fail=0
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+
+check() {
+  if [ "$2" = "$3" ]; then pass=$((pass + 1)); printf '  ok    %s\n' "$1"
+  else fail=$((fail + 1)); printf '  FAIL  %s (expected %s, got %s)\n' "$1" "$2" "$3"; fi
+}
+
+# repo <name>: a repo on a feature branch with a.txt and old.txt on main
+repo() {
+  R="$T/$1"; mkdir -p "$R" && cd "$R" || exit 1
+  git init -q -b main . && git config user.email t@example.invalid && git config user.name t
+  echo a > a.txt; echo old > old.txt; git add . && git commit -qm "chore: base"
+  git checkout -qb feat/x
+}
+
+plan() { printf '%s\n' "$@" > "$T/plan.md"; }
+scope() { bash "$S/check-plan-scope.sh" "$T/plan.md" "$@" >"$T/out" 2>&1; echo $?; }
+listed() { grep -qx "  $1" "$T/out" && echo yes || echo no; }
+
+repo declared
+plan '1. Edit a files: a.txt, `src/new.txt` -> verify: cat a.txt'
+echo b >> a.txt; mkdir src; echo n > src/new.txt
+check "declared edit and new file pass" 0 "$(scope)"
+
+repo untracked
+plan '1. Edit a files: a.txt -> verify: cat a.txt'
+echo x > stray.txt
+check "undeclared untracked file fails" 1 "$(scope)"
+check "and is named" yes "$(listed stray.txt)"
+
+repo committed
+plan '1. Edit a files: a.txt -> verify: cat a.txt'
+echo x >> old.txt; git commit -qam "fix: x"
+check "undeclared committed change fails" 1 "$(scope)"
+
+repo mainmoved
+plan '1. Edit a files: a.txt -> verify: cat a.txt'
+git checkout -q main; echo m >> old.txt; git commit -qam "fix: main"; git checkout -q feat/x
+echo x >> a.txt
+check "later commits on main are not this branch's changes" 0 "$(scope)"
+
+repo renamed
+plan '1. Move files: a.txt, b.txt -> verify: ls'
+git mv old.txt b.txt
+check "rename needs the old path too" 1 "$(scope)"
+check "old path is named" yes "$(listed old.txt)"
+
+repo folder
+plan '1. Add files: src/, docs/*.md -> verify: ls'
+mkdir src docs; echo n > src/x; echo n > docs/y.md
+check "folder and glob entries match" 0 "$(scope)"
+echo n > docs/y.txt
+check "glob does not match other suffix" 1 "$(scope)"
+
+repo amend
+plan '1. Edit files: a.txt -> verify: ls' '## Amendments' '- files: old.txt — user asked 2026-12-24'
+echo x >> old.txt
+check "amendment declares a file" 0 "$(scope)"
+
+repo prose
+plan 'Unrelated files: old.txt' '1. Edit files: a.txt -> verify: ls'
+echo x >> old.txt
+check "prose outside steps declares nothing" 1 "$(scope)"
+
+repo planinside
+printf '1. Edit files: a.txt -> verify: ls\n' > plan.md
+echo x >> a.txt
+bash "$S/check-plan-scope.sh" plan.md >/dev/null 2>&1
+check "the plan file itself is exempt" 0 $?
+
+repo nofiles
+plan '1. Edit a -> verify: ls'
+check "plan without files: cannot check" 2 "$(scope)"
+plan '1. Edit files: * -> verify: ls'
+check "bare star is rejected" 2 "$(scope)"
+plan '1. Edit files: a.txt -> verify: ls'
+check "unknown base cannot check" 2 "$(scope nope)"
+
+doc() { bash "$S/check-doc-structure.sh" plan "$T/plan.md" >/dev/null 2>&1; echo $?; }
+plan '1. Edit files: a.txt -> verify: ls' '2. Look files: none -> verify: ls'
+check "plan with both clauses passes" 0 "$(doc)"
+plan '1. Edit -> verify: ls'
+check "plan step without files: fails" 1 "$(doc)"
+plan '1. Edit files: a.txt'
+check "plan step without verify: fails" 1 "$(doc)"
+
+printf '%s passed, %s failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]

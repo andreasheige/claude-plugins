@@ -11,6 +11,14 @@ TASK: Execute a full validation sweep for $ARGUMENTS.
    - Level 4 (Agent Execution — mandatory, non-skippable): Every level below
      must show real executed output, not an assertion that it "should pass".
 4. GO — execute in order, do not skip or reorder:
+   - **Scope check (first):** run `scripts/check-plan-scope.sh <plan-file>`
+     (from this plugin) in the repo, and show its output. The script's verdict
+     stands; don't argue a file away. On exit 1, revert the undeclared change,
+     or ask the user and record their yes under a `## Amendments` heading in
+     the plan (`- files: path — why`). Never add an amendment on your own. Exit
+     2 (or no plan file) = report scope as not checked. Test files the
+     `tester` writes at Level 2 are the only expected extras on a re-run; name
+     them in the report.
    - **Level 1 (Compile & Lint):** run the project's linter/type-checker.
    - **Level 2 (Unit Integrity):** dispatch the `tester` subagent (via the
      Task tool, agent type `devsecops-workflow:tester`) to write an

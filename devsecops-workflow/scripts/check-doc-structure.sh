@@ -93,6 +93,12 @@ check_plan() {
     echo "$bad"
     fail=1
   fi
+  bad=$(grep -nE '^[ \t]*[0-9]+\.' "$file" | grep -viE '(^|[^a-z])files:' || true)
+  if [ -n "$bad" ]; then
+    echo "STEP MISSING files: clause (use 'files: none' if it changes nothing) —"
+    echo "$bad"
+    fail=1
+  fi
 }
 
 main() {

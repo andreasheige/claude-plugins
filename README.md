@@ -60,6 +60,7 @@ bash guardrails/tests/run.sh    # deny/allow cases + canary, both ways
 bash plan-gate/tests/run.sh     # block / allow / BLOCKED / off / loop guard / fail-open
 node --test stack-watch/tests/run.mjs      # release-data + osv fixtures, no network
 python3 -m unittest discover -s skills/tests  # backlog, idempotency, board columns, effort; az faked
+bash devsecops-workflow/tests/run.sh      # plan scope check + plan structure
 node --test architect-eval/test.mjs        # eval-plugin builder, no model calls
 ```
 
