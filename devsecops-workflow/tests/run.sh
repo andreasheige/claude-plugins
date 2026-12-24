@@ -121,6 +121,16 @@ plan '1. Edit files: a.txt -> verify: ls' '## Tester Files' '### unit' '2. files
 echo x >> old.txt
 check "a capitalised tester heading and its sub-headings stay tester entries" 1 "$(scope)"
 
+repo tester-title
+plan '# Plan: cover the tester files rule' '## Steps' '1. Edit files: old.txt -> verify: ls'
+echo x >> old.txt
+check "a title that only mentions tester files does not open a tester section" 0 "$(scope)"
+
+repo tester-fence
+plan '1. Edit files: a.txt -> verify: ls' '## Tester files' '```' '# run' '```' '2. files: old.txt'
+echo x >> old.txt
+check "a comment in a code fence does not end the tester section" 1 "$(scope)"
+
 repo question
 echo n > file1.txt
 plan '1. Add files: file?.txt -> verify: ls'

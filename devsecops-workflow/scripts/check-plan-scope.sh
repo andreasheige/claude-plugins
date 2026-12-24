@@ -36,10 +36,11 @@ fi
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || die "unknown base: $base"
 
 declared="$(awk '
-  /^#+[ \t]/ {
+  /^[ \t]*(```|~~~)/ { fence = !fence }
+  !fence && /^#+[ \t]/ {
     amend = ($0 ~ /[Aa]mendments/)
     match($0, /^#+/)
-    if (tolower($0) ~ /tester files/) { tester = 1; depth = RLENGTH } else if (RLENGTH <= depth) tester = 0
+    if (tolower($0) ~ /^#+[ \t]+tester files/) { tester = 1; depth = RLENGTH } else if (RLENGTH <= depth) tester = 0
   }
   (amend || tester || /^[ \t]*[0-9]+\./) && match($0, /(^|[^A-Za-z])[Ff]iles:/) {
     s = substr($0, RSTART + RLENGTH)
