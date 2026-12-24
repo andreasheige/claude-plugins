@@ -11,7 +11,7 @@
 # "/" means the whole folder, "*" is a glob within one folder ("**" spans
 # folders, "?" is one character, brackets are literal), "none"
 # declares nothing. Files the tester wrote go under a "Tester files" heading,
-# as exact paths only.
+# as exact paths only, and count only for files the base does not have.
 #
 # Changed = committed since base + staged + unstaged + untracked (not ignored).
 # Exit 0 = nothing undeclared. 1 = undeclared changes. 2 = cannot check.
@@ -47,7 +47,7 @@ declared="$(awk '
       gsub(/^[ \t]+|[ \t;.]+$/, "", p)
       sub(/^\.\//, "", p)
       if (tester && (p ~ /\*/ || p ~ /\/$/)) exit 3
-      if (p != "" && p != "none") print p
+      if (p != "" && p != "none") print (tester ? "new:" : "") p
     }
   }
 ' "$plan")" || die "cannot read the files: clauses (a tester entry must be an exact path): $plan"
@@ -81,6 +81,7 @@ is_declared() {
   while IFS= read -r entry; do
     [ "$path" = "$entry" ] && return 0
     case "$entry" in
+      new:*) [ "$path" = "${entry#new:}" ] && ! grep -qxF -- "$path" "$existing" && return 0 ;;
       */) [ "${path#"$entry"}" != "$path" ] && return 0 ;;
       *[*?]*) to_regex "$entry"; [[ "$path" =~ $re ]] && return 0 ;;
     esac
@@ -89,7 +90,13 @@ is_declared() {
 }
 
 list="$(mktemp)"
-trap 'rm -f "$list"' EXIT
+existing="$(mktemp)"
+trap 'rm -f "$list" "$existing"' EXIT
+# paths the base already had: modified, deleted or retyped, never added
+{ git diff --name-only --no-renames -z --diff-filter=a --merge-base "$base" -- &&
+  git diff --name-only --no-renames -z --diff-filter=a --cached --merge-base "$base" -- &&
+  git diff --name-only --no-renames -z --diff-filter=a "$base...HEAD" --; } > "$list" || die "git diff failed"
+tr '\0' '\n' < "$list" > "$existing"
 # three views: a change in a commit or the index counts even if the working copy undoes it
 git diff --name-only --no-renames -z --merge-base "$base" -- > "$list" || die "git diff failed"
 git diff --name-only --no-renames -z --cached --merge-base "$base" -- >> "$list" || die "git diff failed"
