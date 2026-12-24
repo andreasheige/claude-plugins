@@ -116,6 +116,11 @@ check "a tester entry cannot authorise an edit to an existing file" 1 "$(scope)"
 git add old.txt; git commit -qm edit
 check "a tester entry cannot authorise a committed edit either" 1 "$(scope)"
 
+repo tester-heading
+plan '1. Edit files: a.txt -> verify: ls' '## Tester Files' '### unit' '2. files: old.txt'
+echo x >> old.txt
+check "a capitalised tester heading and its sub-headings stay tester entries" 1 "$(scope)"
+
 repo question
 echo n > file1.txt
 plan '1. Add files: file?.txt -> verify: ls'
