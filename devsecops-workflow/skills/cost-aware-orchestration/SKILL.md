@@ -9,15 +9,37 @@ When you're the leader — planning work and dispatching subagents (Task tool, A
 
 Scope: this governs dispatches only. The main session's model (currently `opus[1m]` in `~/.claude/settings.json`) is the user's explicit choice — don't second-guess it; the tiers below are for what that session sends out.
 
-## The real numbers (Anthropic API, per MTok, current-gen — platform.claude.com/docs/en/about-claude/pricing)
+## First: delegate at all?
 
-| Tier | Model | Input | Output | Relative cost |
-|---|---|---|---|---|
-| Cheap | Haiku 4.5 | $1 | $5 | 1x (baseline) |
-| Balanced | Sonnet 5 | $2 | $10 | 2x |
-| Premium | Opus 5 | $5 | $25 | 5x |
+Spawn only for independent subtasks, verbose work you want out of your context
+(build, test, log, search), or a fresh-context review or test. Test: can the
+subtask be stated and answered without the rest of your history? If not, or the
+edits are coupled, do it yourself and say up front what real behaviour to check.
+Keep fan-out to about 3-4 agents, depth 1. After merging parallel work, check the
+module boundaries with new inputs.
 
-Opus costs 2.5x Sonnet and 5x Haiku, consistently across input and output. Per Artificial Analysis's Intelligence Index (artificialanalysis.ai/providers/anthropic), that cost gap tracks a real capability gap on hard multi-step reasoning — but Haiku is also markedly faster (~90 tok/s output vs. Opus's ~55) and lower-latency. This isn't "always use the cheapest" — it's "match the spend to what the task actually needs."
+## Brief and return
+
+Brief: **goal and why** · **inputs** (files, refs) · **do not pass** (private
+tests, unrelated notes) · **in scope / out of scope** (files owned) · **stop
+when**. If requirements change, stop the agent and spawn a new one.
+
+Return: **result** · **evidence** (commands run, real output) · **not checked** ·
+**warnings**. A warning blocks acting on the result until you have checked it.
+
+## The real numbers (Anthropic API, USD per MTok, checked 2026-12-24 — platform.claude.com/docs/en/about-claude/pricing)
+
+| Tier | Model | Input | Cache read | Output | Input/output vs. Haiku |
+|---|---|---|---|---|---|
+| Cheap | Haiku 5.5, prompt up to 100k | $0.10 | $0.01 | $0.50 | 1x |
+| Cheap | Haiku 5.5, prompt over 100k | $0.50 | $0.05 | $2.50 | 5x |
+| Balanced | Sonnet 5.6 | $2 | $0.10 | $10 | 20x |
+| Premium | Opus 5.6 | $4 | $0.20 | $20 | 40x |
+| Top | Fable 5.2 | $8 | $0.20 | $40 | 80x |
+
+Haiku's price is per request and jumps when the prompt passes 100k tokens, so
+keep its briefs and inputs small. Match the spend to what the task needs, not
+"always the cheapest".
 
 ## Complexity tiers — pick a model per dispatch, not by default
 
