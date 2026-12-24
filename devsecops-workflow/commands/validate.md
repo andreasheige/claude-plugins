@@ -13,8 +13,9 @@ TASK: Execute a full validation sweep for $ARGUMENTS.
 4. GO — execute in order, do not skip or reorder:
    - **Scope check (first):** run `scripts/check-plan-scope.sh <plan-file>`
      (from this plugin) in the repo, and show its output. The script's verdict
-     stands; don't argue a file away. On exit 1, revert the undeclared change,
-     or ask the user and record their yes under a `## Amendments` heading in
+     stands; don't argue a file away. On exit 1, revert an undeclared change
+     only if you made it for this ticket. Anything else (it may be the user's
+     own work): leave it and ask. To keep a change, record the user's yes under a `## Amendments` heading in
      the plan (`- files: path — why`). Never add an amendment on your own. Exit
      2 (or no plan file) = report scope as not checked. Test files the
      `tester` writes at Level 2 are the only expected extras on a re-run; name

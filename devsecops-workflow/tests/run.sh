@@ -59,6 +59,27 @@ check "folder and glob entries match" 0 "$(scope)"
 echo n > docs/y.txt
 check "glob does not match other suffix" 1 "$(scope)"
 
+repo staged
+plan '1. Edit a files: a.txt -> verify: ls'
+echo x >> old.txt; git add old.txt; echo old > old.txt
+check "staged change hidden by the working copy still fails" 1 "$(scope)"
+
+repo reverted
+plan '1. Edit a files: a.txt -> verify: ls'
+echo x >> old.txt; git commit -qam "fix: x"; echo old > old.txt
+check "committed change undone only in the working copy still fails" 1 "$(scope)"
+
+repo depth
+plan '1. Add files: docs/*.md -> verify: ls'
+mkdir -p docs/deep; echo n > docs/deep/z.md
+check "a single star stays inside its folder" 1 "$(scope)"
+plan '1. Add files: docs/**/*.md -> verify: ls'
+check "a double star spans folders" 0 "$(scope)"
+for wide in '*/*' '*.*' '**/*.*'; do
+  plan "1. Add files: $wide -> verify: ls"
+  check "wildcard-only entry $wide is rejected" 2 "$(scope)"
+done
+
 repo amend
 plan '1. Edit files: a.txt -> verify: ls' '## Amendments' '- files: old.txt — user asked 2026-12-24'
 echo x >> old.txt

@@ -42,7 +42,8 @@ for (const arm of ['skill', 'placebo']) {
     cpSync(skillDir, target, { recursive: true, dereference: true });
   } else {
     // Markdown only: scripts carry no guidance text to pad against.
-    for (const name of readdirSync(skillDir).filter((n) => n.endsWith('.md'))) {
+    for (const name of readdirSync(skillDir, { recursive: true }).filter((n) => n.endsWith('.md'))) {
+      mkdirSync(dirname(join(target, name)), { recursive: true });
       writeFileSync(join(target, name), placebo(readFileSync(join(skillDir, name), 'utf8')));
     }
   }
