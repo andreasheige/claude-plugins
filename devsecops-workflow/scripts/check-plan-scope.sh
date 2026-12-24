@@ -9,7 +9,7 @@
 # Declared files come from `files:` clauses on numbered steps and on lines under
 # an "Amendments" heading: comma-separated paths from the repo root. A trailing
 # "/" means the whole folder, "*" is a glob within one folder ("**" spans
-# folders; "?" is one character in such a glob, brackets are literal), "none"
+# folders, "?" is one character, brackets are literal), "none"
 # declares nothing. Files the tester wrote go under a "Tester files" heading,
 # as exact paths only.
 #
@@ -82,7 +82,7 @@ is_declared() {
     [ "$path" = "$entry" ] && return 0
     case "$entry" in
       */) [ "${path#"$entry"}" != "$path" ] && return 0 ;;
-      *'*'*) to_regex "$entry"; [[ "$path" =~ $re ]] && return 0 ;;
+      *[*?]*) to_regex "$entry"; [[ "$path" =~ $re ]] && return 0 ;;
     esac
   done <<< "$declared"
   return 1
