@@ -60,6 +60,16 @@ bash guardrails/tests/run.sh    # deny/allow cases + canary, both ways
 bash plan-gate/tests/run.sh     # block / allow / BLOCKED / off / loop guard / fail-open
 node --test stack-watch/tests/run.mjs      # release-data + osv fixtures, no network
 python3 -m unittest discover -s skills/tests  # backlog, idempotency, board columns, effort; az faked
+node --test architect-eval/test.mjs        # eval-plugin builder, no model calls
+```
+
+## Evals
+
+These call a model and spend quota; the tests above don't.
+
+```
+claude plugin eval ./devsecops-workflow    # skill trigger / non-trigger cases, with and without the plugin
+bash architect-eval/run.sh                 # a personal skill: with / without / same-length placebo
 ```
 
 ## License
