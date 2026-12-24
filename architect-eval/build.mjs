@@ -25,7 +25,7 @@ const filler = (length) => FILLER.repeat(Math.ceil(length / FILLER.length)).slic
 
 // Keeps the frontmatter, so both arms trigger on the same description.
 function placebo(text) {
-  const head = text.match(/^---\n[\s\S]*?\n---\n/)?.[0] ?? '';
+  const head = text.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/)?.[0] ?? '';
   return head + filler(text.length - head.length);
 }
 

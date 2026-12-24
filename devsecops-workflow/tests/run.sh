@@ -80,6 +80,35 @@ for wide in '*/*' '*.*' '**/*.*'; do
   check "wildcard-only entry $wide is rejected" 2 "$(scope)"
 done
 
+repo mixed
+plan '1. Add files: src/*/generated/** -> verify: ls'
+mkdir -p src/team/generated/deep; echo n > src/team/generated/deep/ok.json
+check "mixed stars: declared depth passes" 0 "$(scope)"
+mkdir -p src/team/private/generated; echo n > src/team/private/generated/config.json
+check "mixed stars: a single star still stays inside its folder" 1 "$(scope)"
+check "mixed stars: only the undeclared path is listed" yes "$(listed src/team/private/generated/config.json)"
+
+repo brackets
+plan '1. Edit files: [!/]** -> verify: ls'
+echo x >> old.txt
+check "a bracket expression does not declare everything" 1 "$(scope)"
+mkdir -p 'app/[id]'; echo n > 'app/[id]/page.tsx'; echo old > old.txt
+plan '1. Add files: app/[id]/*.tsx -> verify: ls'
+check "brackets in a path are literal" 0 "$(scope)"
+plan '1. Add files: app/[id]/page.tsx -> verify: ls'
+check "an exact path with brackets passes" 0 "$(scope)"
+
+repo tester
+mkdir tests; echo t > tests/test_adv.py
+plan '1. Edit files: a.txt -> verify: ls' '## Tester files' '- files: tests/test_adv.py'
+check "a recorded tester file passes" 0 "$(scope)"
+echo t > tests/test_other.py
+check "an unrecorded test file still fails" 1 "$(scope)"
+for wide in 'tests/' 'tests/*.py'; do
+  plan '1. Edit files: a.txt -> verify: ls' '## Tester files' "- files: $wide"
+  check "tester entry $wide must be an exact path" 2 "$(scope)"
+done
+
 repo amend
 plan '1. Edit files: a.txt -> verify: ls' '## Amendments' '- files: old.txt — user asked 2026-12-24'
 echo x >> old.txt

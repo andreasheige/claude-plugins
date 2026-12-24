@@ -17,15 +17,16 @@ TASK: Execute a full validation sweep for $ARGUMENTS.
      only if you made it for this ticket. Anything else (it may be the user's
      own work): leave it and ask. To keep a change, record the user's yes under a `## Amendments` heading in
      the plan (`- files: path — why`). Never add an amendment on your own. Exit
-     2 (or no plan file) = report scope as not checked. Test files the
-     `tester` writes at Level 2 are the only expected extras on a re-run; name
-     them in the report.
+     2 (or no plan file) = report scope as not checked.
    - **Level 1 (Compile & Lint):** run the project's linter/type-checker.
    - **Level 2 (Unit Integrity):** dispatch the `tester` subagent (via the
      Task tool, agent type `devsecops-workflow:tester`) to write an
      adversarial unit test suite against the *diff*, not against the
      Implementer's own description of what it does. The Implementer's
-     session must not write these tests itself.
+     session must not write these tests itself. Record each file the
+     `tester` created under a `## Tester files` heading in the plan
+     (`- files: exact/path`), so the scope check passes on a re-run. Only the
+     Tester's own new files go there; name them in the report.
    - **Level 3 (Integration):** run integration tests covering the ticket's
      touched interfaces.
    - **Level 4 (Agent Execution — MANDATORY, NEVER SKIPPABLE):** actually
