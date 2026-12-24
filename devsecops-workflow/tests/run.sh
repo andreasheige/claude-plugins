@@ -109,6 +109,13 @@ for wide in 'tests/' 'tests/*.py'; do
   check "tester entry $wide must be an exact path" 2 "$(scope)"
 done
 
+repo tester-existing
+plan '1. Edit files: a.txt -> verify: ls' '## Tester files' '- files: old.txt'
+echo x >> old.txt
+check "a tester entry cannot authorise an edit to an existing file" 1 "$(scope)"
+git add old.txt; git commit -qm edit
+check "a tester entry cannot authorise a committed edit either" 1 "$(scope)"
+
 repo question
 echo n > file1.txt
 plan '1. Add files: file?.txt -> verify: ls'
