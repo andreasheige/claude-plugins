@@ -184,6 +184,42 @@ plan '1. Edit files: a.txt -> verify: ls' '## Tester files' '- files: old.txt'
 echo x >> old.txt; mkdir "$T/bin"; printf '#!/bin/sh\nexit 1\n' > "$T/bin/tr"; chmod +x "$T/bin/tr"
 check "an unbuildable base-path list cannot check" 2 "$(PATH="$T/bin:$PATH" scope)"
 
+repo held
+echo x >> old.txt
+plan '1. Edit files: a.txt -> verify: ls' '## Amendments' '### Pending approval' '- files: old.txt'
+check "a pending sub-section of amendments declares nothing" 1 "$(scope)"
+plan '1. Edit files: a.txt -> verify: ls' '## Proposed amendments (not approved)' '2. Edit files: old.txt -> verify: ls'
+check "a numbered entry under proposed amendments declares nothing" 1 "$(scope)"
+plan '1. Edit files: a.txt -> verify: ls' '## Amendments (pending)' '### details' '- files: old.txt'
+check "a pending amendments heading holds its sub-sections" 1 "$(scope)"
+plan '1. Edit files: a.txt -> verify: ls' '## Amendments' '### Proposed' '- files: none' '### Approved' '- files: old.txt'
+check "an approved sibling after a proposed one declares" 0 "$(scope)"
+plan '# Plan: show pending approval' '1. Edit files: old.txt -> verify: ls'
+check "a title that mentions approval holds nothing" 0 "$(scope)"
+
+repo fence-indent
+echo x >> old.txt
+plan '1. Edit files: a.txt -> verify: ls' '```' '    ```' '2. files: old.txt' '```'
+check "a 4-space-indented line does not close a fence" 1 "$(scope)"
+plan '1. Edit files: a.txt -> verify: ls' '    ```' '```' '2. files: old.txt' '```'
+check "a top-level fence does not close an indented one" 1 "$(scope)"
+plan '- item' '    ```' '    x' '    ```' '1. Edit files: old.txt -> verify: ls'
+check "a fence inside a list closes at its own indent" 0 "$(scope)"
+
+repo slashglob
+plan '1. Add files: src/**/tests/ -> verify: ls'
+mkdir -p src/p/tests; echo n > src/p/tests/x
+check "a glob with a trailing slash is a folder glob" 0 "$(scope)"
+echo n > src/p/other
+check "and covers only that folder" 1 "$(scope)"
+
+repo grep-error
+plan '1. Edit files: a.txt -> verify: ls' '## Tester files' '- files: old.txt'
+echo x >> old.txt; mkdir "$T/gbin"
+# shellcheck disable=SC2016 # expanded by the shim, not here
+printf '#!/bin/sh\n[ "$1" = -qxF ] && exit 2\nexec %s "$@"\n' "$(command -v grep)" > "$T/gbin/grep"; chmod +x "$T/gbin/grep"
+check "an unreadable base-path list cannot check" 2 "$(PATH="$T/gbin:$PATH" scope)"
+
 repo none
 plan '1. Look files: none -> verify: ls'
 check "files: none with no changes passes" 0 "$(scope)"
@@ -229,5 +265,8 @@ plan '1. Edit files: a.txt -> verify: ls'; chmod 000 "$T/plan.md"
 check "an unreadable plan cannot check" 2 "$(doc)"
 chmod 600 "$T/plan.md"
 
+plan '1. Edit files: a.txt -> verify: ls'; mkdir "$T/ebin"
+printf '#!/bin/sh\nexit 2\n' > "$T/ebin/grep"; chmod +x "$T/ebin/grep"
+check "a grep error cannot check" 2 "$(PATH="$T/ebin:$PATH" doc)"
 printf '%s passed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

@@ -12,7 +12,8 @@
 # within one folder ("**" spans folders, "**/" also matches none, "?" is one
 # character, brackets are literal), "none" declares nothing. Files the tester
 # wrote go under a "Tester files" heading, as exact paths only, and count only
-# for files the base does not have. Code fences are ignored.
+# for files the base does not have. Code fences are ignored, and so is a section
+# whose heading says it is not approved (pending, proposed, rejected, ...).
 #
 # Changed = committed since base + staged + unstaged + untracked (not ignored).
 # Exit 0 = nothing undeclared. 1 = undeclared changes. 2 = cannot check.
@@ -41,11 +42,13 @@ declared="$(awk '
   # code fences: only the same character, at least as long and bare, closes one
   {
     t = $0; sub(/^[ \t]+/, "", t)
+    lead = substr($0, 1, length($0) - length(t)); gsub(/\t/, "    ", lead); ind = length(lead)
     if (match(t, /^(```+|~~~+)/)) {
       c = substr(t, 1, 1); len = RLENGTH; info = substr(t, len + 1)
       if (fence == "") {
-        if (!(c == "`" && index(info, "`"))) { fence = c; flen = len; next }
-      } else if (c == fence && len >= flen && info ~ /^[ \t]*$/) { fence = ""; next }
+        if (!(c == "`" && index(info, "`"))) { fence = c; flen = len; find = ind; next }
+      } else if (c == fence && len >= flen && info ~ /^[ \t]*$/ &&
+                 ind <= find + 3 && (find <= 3 || ind >= find - 3)) { fence = ""; next }
     }
     if (fence != "") next
   }
@@ -55,10 +58,16 @@ declared="$(awk '
     # a section lasts until a heading at its own level or above
     if (amend && level <= adepth) amend = 0
     if (tester && level <= tdepth) tester = 0
+    if (held && level <= hdepth) held = 0
+    # not approved, so nothing in it declares; a level-1 title is not a status
+    if (!held && ((level > 1 && h ~ /not (yet )?approved|unapproved|(pending|awaiting) approval/) ||
+        ((amend || h ~ /amendment/) && h ~ /pending|propos|draft|awaiting|rejected|declined|denied|not (yet )?approved|unapproved/))) {
+      held = 1; hdepth = level
+    }
     if (!amend && h ~ /^#+[ \t]+amendments/) { amend = 1; adepth = level }
     if (!tester && h ~ /^#+[ \t]+tester files/) { tester = 1; tdepth = level }
   }
-  (amend || tester || /^[ \t]*[0-9]+\./) && match($0, /(^|[^A-Za-z])[Ff]iles:/) {
+  !held && (amend || tester || /^[ \t]*[0-9]+\./) && match($0, /(^|[^A-Za-z])[Ff]iles:/) {
     s = substr($0, RSTART + RLENGTH)
     sub(/(->|→|—| \(|[Vv]erify:).*/, "", s)
     n = split(s, parts, ",")
@@ -108,7 +117,16 @@ is_declared() {
   while IFS= read -r entry; do
     [ "$path" = "$entry" ] && return 0
     case "$entry" in
-      new:*) [ "$path" = "${entry#new:}" ] && ! grep -qxF -- "$path" "$existing" && return 0 ;;
+      new:*)
+        if [ "$path" = "${entry#new:}" ]; then
+          grep -qxF -- "$path" "$existing"
+          case $? in
+            0) ;;
+            1) return 0 ;;
+            *) die "cannot read the base's file list" ;;
+          esac
+        fi ;;
+      *[*?]*/) to_regex "$entry"; [[ "$path" =~ ${re%\$} ]] && return 0 ;;
       */) [ "${path#"$entry"}" != "$path" ] && return 0 ;;
       *[*?]*) to_regex "$entry"; [[ "$path" =~ $re ]] && return 0 ;;
     esac
